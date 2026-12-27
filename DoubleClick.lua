@@ -7,6 +7,7 @@ local CreateFrame = CreateFrame
 local WorldFrame = WorldFrame
 local InCombatLockdown = InCombatLockdown
 local IsMouselooking = IsMouselooking
+local UnitChannelInfo = UnitChannelInfo
 local SetOverrideBindingClick = SetOverrideBindingClick
 local ClearOverrideBindings = ClearOverrideBindings
 local C_Timer = C_Timer
@@ -35,7 +36,15 @@ local function OnWorldMouseDown(_, button)
     if IsMouselooking and IsMouselooking() then return end
 
     local now = GetTime and GetTime() or 0
-    if (now - lastCastAt) < 0.7 then return end
+    if (now - lastCastAt) < 1.2 then return end
+    -- Never hijack right-click while already channeling (e.g. clicking the bobber to loot!).
+    if UnitChannelInfo then
+        local okC, chName = pcall(UnitChannelInfo, "player")
+        if okC and (ns.IsSecret(chName) or chName ~= nil) then
+            ClearBinding()
+            return
+        end
+    end
     local hasPole = ns.Equip and ns.Equip.IsPoleEquipped and ns.Equip.IsPoleEquipped()
     if not hasPole then return end
 
@@ -65,7 +74,13 @@ function DoubleClick.Init()
 
     ownerFrame = CreateFrame("Frame", "RGFishingBindingOwner", UIParent)
     ownerFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    ownerFrame:SetScript("OnEvent", ClearBinding)
+    ownerFrame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
+    ownerFrame:SetScript("OnEvent", function(_, event, arg1)
+        if event == "UNIT_SPELLCAST_CHANNEL_START" and ns.SafeString(arg1) ~= "player" then
+            return
+        end
+        ClearBinding()
+    end)
 
     castBtn = CreateFrame("Button", "RGFishingCastBtn", UIParent, "SecureActionButtonTemplate")
     castBtn:SetAttribute("type", "spell")
