@@ -52,8 +52,9 @@ end
 
 function Equip.IsFishingPole(itemIDOrLink)
     if not itemIDOrLink then return false end
-    if GetItemInfoInstant then
-        local ok, _, _, _, _, _, classID, subClassID = pcall(GetItemInfoInstant, itemIDOrLink)
+    local instantFn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if instantFn then
+        local ok, _, _, itemSubType, _, _, classID, subClassID = pcall(instantFn, itemIDOrLink)
         if ok then
             classID = ns.SafeNumber(classID)
             subClassID = ns.SafeNumber(subClassID)
@@ -61,14 +62,47 @@ function Equip.IsFishingPole(itemIDOrLink)
             if classID == 2 and subClassID == 20 then
                 return true
             end
+            local sub = string_lower(ns.SafeString(itemSubType) or "")
+            if string_find(sub, "fishing pole", 1, true) then
+                return true
+            end
         end
     end
-    if GetItemInfo then
-        local ok, name, _, _, _, _, itemType, itemSubType = pcall(GetItemInfo, itemIDOrLink)
+    local infoFn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if infoFn then
+        local ok, name, _, _, _, _, _, itemSubType = pcall(infoFn, itemIDOrLink)
         if ok then
             local sub = string_lower(ns.SafeString(itemSubType) or "")
             local nm = string_lower(ns.SafeString(name) or "")
-            if string_find(sub, "fishing pole", 1, true) or string_find(nm, "fishing pole", 1, true) then
+            if string_find(sub, "fishing pole", 1, true) or string_find(nm, "fishing pole", 1, true) or string_find(nm, "nat pagle", 1, true) then
+                return true
+            end
+        end
+    end
+    if type(itemIDOrLink) == "string" then
+        local low = string_lower(itemIDOrLink)
+        if string_find(low, "fishing pole", 1, true) or string_find(low, "nat pagle", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+function Equip.IsPoleEquipped()
+    if GetInventoryItemLink then
+        local okL, link = pcall(GetInventoryItemLink, "player", SLOT_MAINHAND)
+        if okL then
+            link = ns.SafeString(link)
+            if link and Equip.IsFishingPole(link) then
+                return true
+            end
+        end
+    end
+    if GetInventoryItemID then
+        local ok, id = pcall(GetInventoryItemID, "player", SLOT_MAINHAND)
+        if ok then
+            id = ns.SafeNumber(id)
+            if id and Equip.IsFishingPole(id) then
                 return true
             end
         end
@@ -76,16 +110,8 @@ function Equip.IsFishingPole(itemIDOrLink)
     return false
 end
 
-function Equip.IsPoleEquipped()
-    if not GetInventoryItemID then return false end
-    local ok, id = pcall(GetInventoryItemID, "player", SLOT_MAINHAND)
-    if ok then
-        id = ns.SafeNumber(id)
-        if id and Equip.IsFishingPole(id) then
-            return true
-        end
-    end
-    return false
+function Equip.FindPoleInBags()
+    return nil, nil
 end
 
 local function FindFishingPoleInBags()
@@ -150,6 +176,8 @@ local function SaveCurrentGear()
         end
     end
 end
+
+Equip.FindPoleInBags = FindFishingPoleInBags
 
 function Equip.EquipFishingGear()
     if InCombatLockdown and InCombatLockdown() then

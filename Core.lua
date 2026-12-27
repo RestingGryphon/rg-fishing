@@ -19,7 +19,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.0"
+ns.VERSION = "0.1.1"
 ns.PRINT_PREFIX = "|cff4db8ff[RG's Simple Fishing]|r "
 
 ns.DEFAULTS = {
@@ -184,8 +184,12 @@ SlashCmdList["RGFISHING"] = function(msg)
         if ns.Options and ns.Options.Open then
             ns.Options.Open()
         end
+    elseif cmd == "debug" then
+        local eq = ns.Equip and ns.Equip.IsPoleEquipped and ns.Equip.IsPoleEquipped() or false
+        local bid, blink = ns.Equip and ns.Equip.FindPoleInBags and ns.Equip.FindPoleInBags()
+        ns.Print(string_format("v%s | poleEquipped=%s | poleInBags=%s | fishingMode=%s", ns.VERSION, tostring(eq), tostring(blink or bid or "none"), tostring(ns.db.fishingMode)))
     else
-        ns.Print("Commands: /rf (toggle fishing mode + gear), /rf on, /rf off, /rf stats, /rf options")
+        ns.Print("Commands: /rf (toggle fishing mode + gear), /rf on, /rf off, /rf stats, /rf options, /rf debug")
     end
 end
 
