@@ -70,7 +70,12 @@ function DoubleClick.Init()
     castBtn = CreateFrame("Button", "RGFishingCastBtn", UIParent, "SecureActionButtonTemplate")
     castBtn:SetAttribute("type", "spell")
     castBtn:SetAttribute("spell", "Fishing")
-    castBtn:RegisterForClicks("RightButtonUp")
+    local useKeyDown = true
+    if GetCVarBool then
+        local ok, v = pcall(GetCVarBool, "ActionButtonUseKeyDown")
+        if ok and not ns.IsSecret(v) then useKeyDown = v and true or false end
+    end
+    castBtn:RegisterForClicks(useKeyDown and "RightButtonDown" or "RightButtonUp")
     castBtn:SetScript("PostClick", function()
         lastCastAt = GetTime and GetTime() or 0
         armSeq = armSeq + 1
