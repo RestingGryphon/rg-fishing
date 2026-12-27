@@ -18,6 +18,7 @@ local castBtn = nil
 local ownerFrame = nil
 local armSeq = 0
 local bindingActive = false
+local lastCastAt = 0
 local initialized = false
 
 local function ClearBinding()
@@ -33,6 +34,8 @@ local function OnWorldMouseDown(_, button)
     if InCombatLockdown and InCombatLockdown() then return end
     if IsMouselooking and IsMouselooking() then return end
 
+    local now = GetTime and GetTime() or 0
+    if (now - lastCastAt) < 0.7 then return end
     local hasPole = ns.Equip and ns.Equip.IsPoleEquipped and ns.Equip.IsPoleEquipped()
     if not hasPole then return end
 
@@ -67,8 +70,9 @@ function DoubleClick.Init()
     castBtn = CreateFrame("Button", "RGFishingCastBtn", UIParent, "SecureActionButtonTemplate")
     castBtn:SetAttribute("type", "spell")
     castBtn:SetAttribute("spell", "Fishing")
-    castBtn:RegisterForClicks("RightButtonUp", "RightButtonDown")
+    castBtn:RegisterForClicks("RightButtonUp")
     castBtn:SetScript("PostClick", function()
+        lastCastAt = GetTime and GetTime() or 0
         armSeq = armSeq + 1
         if C_Timer and C_Timer.After then
             C_Timer.After(0.05, ClearBinding)
