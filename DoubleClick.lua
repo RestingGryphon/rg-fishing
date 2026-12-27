@@ -56,8 +56,7 @@ local function OnWorldMouseDown(_, button)
             local lure = ns.Equip.FindBestLureInBags()
             if lure and lure.id then
                 castBtn:SetAttribute("type", "macro")
-                castBtn:SetAttribute("macrotext", "/use item:" .. lure.id .. "
-/use 16")
+                castBtn:SetAttribute("macrotext", "/use item:" .. lure.id .. "\n/use 16")
             else
                 castBtn:SetAttribute("type", "spell")
                 castBtn:SetAttribute("spell", "Fishing")
