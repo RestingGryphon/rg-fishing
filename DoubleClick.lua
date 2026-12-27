@@ -7,7 +7,6 @@ local CreateFrame = CreateFrame
 local WorldFrame = WorldFrame
 local InCombatLockdown = InCombatLockdown
 local IsMouselooking = IsMouselooking
-local IsUnitModelLoaded = IsUnitModelLoaded
 local SetOverrideBindingClick = SetOverrideBindingClick
 local ClearOverrideBindings = ClearOverrideBindings
 local C_Timer = C_Timer
@@ -17,7 +16,7 @@ ns.DoubleClick = DoubleClick
 
 local castBtn = nil
 local ownerFrame = nil
-local lastRightClick = 0
+local armSeq = 0
 local bindingActive = false
 local initialized = false
 
@@ -34,35 +33,26 @@ local function OnWorldMouseDown(_, button)
     if InCombatLockdown and InCombatLockdown() then return end
     if IsMouselooking and IsMouselooking() then return end
 
-    -- Only trigger when a fishing pole is equipped (or Fishing Mode is on with auto-equip).
     local hasPole = ns.Equip and ns.Equip.IsPoleEquipped and ns.Equip.IsPoleEquipped()
-    if not hasPole then
-        if ns.db.fishingMode and ns.db.autoEquip and ns.Equip and ns.Equip.EquipFishingGear then
-            -- First double-click equips pole when Fishing Mode is active.
-        else
-            return
-        end
-    end
+    if not hasPole then return end
 
-    local now = GetTime and GetTime() or 0
-    local window = ns.db.doubleClickWindow or 0.35
-    if (now - lastRightClick) <= window then
-        lastRightClick = 0
-        if not hasPole then
-            ns.Equip.EquipFishingGear()
-            return
-        end
-        if castBtn and ownerFrame then
-            local ok = pcall(SetOverrideBindingClick, ownerFrame, true, "BUTTON2", "RGFishingCastBtn")
-            if ok then
-                bindingActive = true
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0.4, ClearBinding)
-                end
+    -- Arm the temporary override binding right on the FIRST right-click so the
+    -- SECOND right-click within doubleClickWindow fires RGFishingCastBtn immediately!
+    if castBtn and ownerFrame and not bindingActive then
+        local ok = pcall(SetOverrideBindingClick, ownerFrame, true, "BUTTON2", "RGFishingCastBtn")
+        if ok then
+            bindingActive = true
+            armSeq = armSeq + 1
+            local mySeq = armSeq
+            local window = ns.db.doubleClickWindow or 0.35
+            if C_Timer and C_Timer.After then
+                C_Timer.After(window, function()
+                    if armSeq == mySeq then
+                        ClearBinding()
+                    end
+                end)
             end
         end
-    else
-        lastRightClick = now
     end
 end
 
@@ -79,6 +69,7 @@ function DoubleClick.Init()
     castBtn:SetAttribute("spell", "Fishing")
     castBtn:RegisterForClicks("RightButtonUp", "RightButtonDown")
     castBtn:SetScript("PostClick", function()
+        armSeq = armSeq + 1
         if C_Timer and C_Timer.After then
             C_Timer.After(0.05, ClearBinding)
         else

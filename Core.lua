@@ -19,7 +19,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.1"
+ns.VERSION = "0.2.0"
 ns.PRINT_PREFIX = "|cff4db8ff[RG's Simple Fishing]|r "
 
 ns.DEFAULTS = {
@@ -30,6 +30,11 @@ ns.DEFAULTS = {
     autoRestore = true,
     trackStats = true,
     fishingMode = false,
+    minimapAngle = 248,
+    hudPoint = "LEFT",
+    hudRelPoint = "LEFT",
+    hudX = 20,
+    hudY = 40,
 }
 
 ns.FISHING_SPELL_IDS = {
@@ -156,12 +161,16 @@ function ns.SetFishingMode(on)
             ns.Equip.EquipFishingGear()
         end
         ns.Print("Fishing Mode ON — double right-click water to cast.")
+        if ns.MinimapButton and ns.MinimapButton.Refresh then ns.MinimapButton.Refresh() end
+        if ns.HUD and ns.HUD.Refresh then ns.HUD.Refresh() end
     else
         ns.db.fishingMode = false
         if ns.db.autoRestore and ns.Equip and ns.Equip.RestoreGear then
             ns.Equip.RestoreGear()
         end
         ns.Print("Fishing Mode OFF.")
+        if ns.MinimapButton and ns.MinimapButton.Refresh then ns.MinimapButton.Refresh() end
+        if ns.HUD and ns.HUD.Refresh then ns.HUD.Refresh() end
     end
 end
 
@@ -206,6 +215,8 @@ evFrame:SetScript("OnEvent", function(_, event, arg1)
         if ns.Equip and ns.Equip.Init then ns.Equip.Init() end
         if ns.DoubleClick and ns.DoubleClick.Init then ns.DoubleClick.Init() end
         if ns.Stats and ns.Stats.Init then ns.Stats.Init() end
+        if ns.HUD and ns.HUD.Init then ns.HUD.Init() end
+        if ns.MinimapButton and ns.MinimapButton.Init then ns.MinimapButton.Init() end
         if ns.Options and ns.Options.Init then ns.Options.Init() end
     end
 end)

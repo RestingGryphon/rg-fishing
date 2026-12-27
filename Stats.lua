@@ -102,6 +102,9 @@ local function OnFishingLoot()
     if window and window:IsShown() then
         Stats.RefreshWindow()
     end
+    if ns.HUD and ns.HUD.Refresh then
+        ns.HUD.Refresh()
+    end
 end
 
 local function GetSortedLocationNames()
@@ -338,6 +341,9 @@ function Stats.Init()
                 end
                 if window and window:IsShown() then
                     Stats.RefreshWindow()
+                end
+                if ns.HUD and ns.HUD.Refresh then
+                    ns.HUD.Refresh()
                 end
             end
         elseif event == "LOOT_READY" or event == "LOOT_OPENED" then

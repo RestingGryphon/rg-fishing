@@ -2,7 +2,7 @@
 ## Title: RG's Simple Fishing
 ## Notes: Double right-click to cast fishing, auto-equip/restore fishing gear, and per-location catch stats with percentages.
 ## Author: Resting Gryphon
-## Version: 0.1.1
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\Trade_Fishing
 ## X-License: MIT
 ## SavedVariables: RGFishingDB
@@ -11,4 +11,6 @@ Core.lua
 Equip.lua
 DoubleClick.lua
 Stats.lua
+HUD.lua
+MinimapButton.lua
 Options.lua

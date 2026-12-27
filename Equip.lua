@@ -2,9 +2,10 @@ local _, ns = ...
 
 local pcall = pcall
 local type = type
-local tonumber = tonumber
+local math_max = math.max
 local string_find = string.find
 local string_lower = string.lower
+local table_sort = table.sort
 
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
@@ -22,6 +23,17 @@ ns.Equip = Equip
 local SLOT_MAINHAND = 16
 local SLOT_OFFHAND = 17
 local SLOT_HEAD = 1
+
+-- Classic/Forever fishing poles: { reqSkill, bonus }
+local KNOWN_POLES = {
+    [6256]  = { req = 1,   bonus = 0 },  -- Fishing Pole
+    [6365]  = { req = 10,  bonus = 5 },  -- Strong Fishing Pole
+    [12225] = { req = 10,  bonus = 3 },  -- Blump Family Fishing Pole
+    [6366]  = { req = 50,  bonus = 15 }, -- Darkwood Fishing Pole
+    [6367]  = { req = 100, bonus = 20 }, -- Big Iron Fishing Pole
+    [19022] = { req = 225, bonus = 25 }, -- Nat Pagle's Extreme Angler FC-5000
+    [19970] = { req = 300, bonus = 35 }, -- Arcanite Fishing Pole
+}
 
 local pendingAction = nil
 local evFrame = nil
@@ -50,15 +62,40 @@ local function GetContainerItemID(bag, slot)
     return nil
 end
 
+local function GetFishingSkillLevel()
+    if GetNumSkillLines and GetSkillLineInfo then
+        local okN, num = pcall(GetNumSkillLines)
+        if okN then
+            num = ns.SafeNumber(num) or 0
+            for i = 1, num do
+                local okI, name, isHeader, _, rank = pcall(GetSkillLineInfo, i)
+                if okI and not isHeader then
+                    local nm = string_lower(ns.SafeString(name) or "")
+                    if nm == "fishing" then
+                        return ns.SafeNumber(rank) or 1
+                    end
+                end
+            end
+        end
+    end
+    return 1
+end
+
 function Equip.IsFishingPole(itemIDOrLink)
     if not itemIDOrLink then return false end
+    if type(itemIDOrLink) == "number" and KNOWN_POLES[itemIDOrLink] then
+        return true
+    end
     local instantFn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
     if instantFn then
-        local ok, _, _, itemSubType, _, _, classID, subClassID = pcall(instantFn, itemIDOrLink)
+        local ok, itemID, _, itemSubType, _, _, classID, subClassID = pcall(instantFn, itemIDOrLink)
         if ok then
+            itemID = ns.SafeNumber(itemID)
+            if itemID and KNOWN_POLES[itemID] then
+                return true
+            end
             classID = ns.SafeNumber(classID)
             subClassID = ns.SafeNumber(subClassID)
-            -- Weapon (2) / Fishing Pole (20)
             if classID == 2 and subClassID == 20 then
                 return true
             end
@@ -89,15 +126,6 @@ function Equip.IsFishingPole(itemIDOrLink)
 end
 
 function Equip.IsPoleEquipped()
-    if GetInventoryItemLink then
-        local okL, link = pcall(GetInventoryItemLink, "player", SLOT_MAINHAND)
-        if okL then
-            link = ns.SafeString(link)
-            if link and Equip.IsFishingPole(link) then
-                return true
-            end
-        end
-    end
     if GetInventoryItemID then
         local ok, id = pcall(GetInventoryItemID, "player", SLOT_MAINHAND)
         if ok then
@@ -107,28 +135,60 @@ function Equip.IsPoleEquipped()
             end
         end
     end
-    return false
-end
-
-function Equip.FindPoleInBags()
-    return nil, nil
-end
-
-local function FindFishingPoleInBags()
-    local bestID, bestLink = nil, nil
-    for bag = 0, 4 do
-        local slots = GetContainerNumSlots(bag)
-        for slot = 1, slots do
-            local link = GetContainerItemLink(bag, slot)
-            local id = GetContainerItemID(bag, slot)
-            if (link and Equip.IsFishingPole(link)) or (id and Equip.IsFishingPole(id)) then
-                bestID = id
-                bestLink = link
-                return bestID, bestLink
+    if GetInventoryItemLink then
+        local okL, link = pcall(GetInventoryItemLink, "player", SLOT_MAINHAND)
+        if okL then
+            link = ns.SafeString(link)
+            if link and Equip.IsFishingPole(link) then
+                return true
             end
         end
     end
-    return bestID, bestLink
+    return false
+end
+
+-- Returns the best usable pole in bags (respecting required Fishing skill!).
+local function FindBestUsablePoleInBags()
+    local skill = GetFishingSkillLevel()
+    local candidates = {}
+    for bag = 0, 4 do
+        local slots = GetContainerNumSlots(bag)
+        for slot = 1, slots do
+            local id = GetContainerItemID(bag, slot)
+            local link = GetContainerItemLink(bag, slot)
+            if (id and Equip.IsFishingPole(id)) or (link and Equip.IsFishingPole(link)) then
+                local meta = id and KNOWN_POLES[id]
+                local req = meta and meta.req or 1
+                local bonus = meta and meta.bonus or 0
+                if req <= skill then
+                    candidates[#candidates + 1] = {
+                        bag = bag,
+                        slot = slot,
+                        id = id,
+                        link = link,
+                        req = req,
+                        bonus = bonus,
+                    }
+                end
+            end
+        end
+    end
+    if #candidates == 0 then
+        return nil
+    end
+    table_sort(candidates, function(a, b)
+        if a.bonus ~= b.bonus then return a.bonus > b.bonus end
+        return a.req > b.req
+    end)
+    return candidates[1]
+end
+
+function Equip.FindPoleInBags()
+    local best = FindBestUsablePoleInBags()
+    if best then
+        return best.id, best.link
+    end
+    return nil, nil
 end
 
 local function IsKnownFishingHat(link)
@@ -145,11 +205,11 @@ local function FindFishingHatInBags()
         for slot = 1, slots do
             local link = GetContainerItemLink(bag, slot)
             if link and IsKnownFishingHat(link) then
-                return GetContainerItemID(bag, slot), link
+                return bag, slot, GetContainerItemID(bag, slot), link
             end
         end
     end
-    return nil, nil
+    return nil, nil, nil, nil
 end
 
 local function SaveCurrentGear()
@@ -177,8 +237,6 @@ local function SaveCurrentGear()
     end
 end
 
-Equip.FindPoleInBags = FindFishingPoleInBags
-
 function Equip.EquipFishingGear()
     if InCombatLockdown and InCombatLockdown() then
         pendingAction = "equip"
@@ -187,21 +245,27 @@ function Equip.EquipFishingGear()
     end
     if not Equip.IsPoleEquipped() then
         SaveCurrentGear()
-        local poleID, poleLink = FindFishingPoleInBags()
-        if not poleID and not poleLink then
-            ns.Print("No fishing pole found in your bags.")
+        local pole = FindBestUsablePoleInBags()
+        if not pole then
+            ns.Print("No usable fishing pole found in your bags (skill " .. GetFishingSkillLevel() .. ").")
             return false
         end
-        if EquipItemByName then
-            pcall(EquipItemByName, poleID or poleLink, SLOT_MAINHAND)
-            ns.Print("Equipped fishing pole.")
+        if C_Container and C_Container.UseContainerItem then
+            pcall(C_Container.UseContainerItem, pole.bag, pole.slot)
+        elseif EquipItemByName then
+            pcall(EquipItemByName, pole.id or pole.link, SLOT_MAINHAND)
         end
+        ns.Print("Equipped " .. (pole.link or "fishing pole") .. ".")
     end
-    local hatID, hatLink = FindFishingHatInBags()
-    if (hatID or hatLink) and EquipItemByName then
+    local hBag, hSlot, hID, hLink = FindFishingHatInBags()
+    if hBag and hSlot then
         local okH, curLink = pcall(GetInventoryItemLink, "player", SLOT_HEAD)
         if not (okH and curLink and IsKnownFishingHat(curLink)) then
-            pcall(EquipItemByName, hatID or hatLink, SLOT_HEAD)
+            if C_Container and C_Container.UseContainerItem then
+                pcall(C_Container.UseContainerItem, hBag, hSlot)
+            elseif EquipItemByName then
+                pcall(EquipItemByName, hID or hLink, SLOT_HEAD)
+            end
         end
     end
     return true
