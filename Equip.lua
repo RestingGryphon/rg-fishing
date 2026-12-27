@@ -271,6 +271,38 @@ function Equip.EquipFishingGear()
     return true
 end
 
+local function FindItemInBagsByID(targetID)
+    if not targetID then return nil, nil end
+    for bag = 0, 4 do
+        local slots = GetContainerNumSlots(bag)
+        for slot = 1, slots do
+            local id = GetContainerItemID(bag, slot)
+            if id and id == targetID then
+                return bag, slot
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function EquipSavedSlot(itemID, slotID)
+    if not itemID then return false end
+    local okC, cur = pcall(GetInventoryItemID, "player", slotID)
+    if okC and ns.SafeNumber(cur) == itemID then
+        return false
+    end
+    local bag, slot = FindItemInBagsByID(itemID)
+    if bag and slot and C_Container and C_Container.UseContainerItem then
+        local okU = pcall(C_Container.UseContainerItem, bag, slot)
+        if okU then return true end
+    end
+    if EquipItemByName then
+        local okE = pcall(EquipItemByName, itemID, slotID)
+        if okE then return true end
+    end
+    return false
+end
+
 function Equip.RestoreGear()
     if InCombatLockdown and InCombatLockdown() then
         pendingAction = "restore"
@@ -278,28 +310,30 @@ function Equip.RestoreGear()
         return false
     end
     local saved = ns.db and ns.db.savedGear and ns.db.savedGear[ns.GetCharKey()]
-    if not saved or not EquipItemByName then
+    if not saved then
         return false
     end
     local restored = false
     if saved.mainHand then
-        local okM, cur = pcall(GetInventoryItemID, "player", SLOT_MAINHAND)
-        if okM and ns.SafeNumber(cur) ~= saved.mainHand then
-            pcall(EquipItemByName, saved.mainHand, SLOT_MAINHAND)
-            restored = true
-        end
-    end
-    if saved.offHand then
-        local okO, cur = pcall(GetInventoryItemID, "player", SLOT_OFFHAND)
-        if okO and ns.SafeNumber(cur) ~= saved.offHand then
-            pcall(EquipItemByName, saved.offHand, SLOT_OFFHAND)
+        if EquipSavedSlot(saved.mainHand, SLOT_MAINHAND) then
             restored = true
         end
     end
     if saved.head then
-        local okH, cur = pcall(GetInventoryItemID, "player", SLOT_HEAD)
-        if okH and ns.SafeNumber(cur) ~= saved.head then
-            pcall(EquipItemByName, saved.head, SLOT_HEAD)
+        if EquipSavedSlot(saved.head, SLOT_HEAD) then
+            restored = true
+        end
+    end
+    if saved.offHand then
+        if C_Timer and C_Timer.After then
+            local ohID = saved.offHand
+            C_Timer.After(0.10, function()
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    EquipSavedSlot(ohID, SLOT_OFFHAND)
+                end
+            end)
+            restored = true
+        elseif EquipSavedSlot(saved.offHand, SLOT_OFFHAND) then
             restored = true
         end
     end

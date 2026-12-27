@@ -86,7 +86,21 @@ function MinimapButton.Init()
     hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     hl:SetBlendMode("ADD")
 
-    button:SetScript("OnClick", function(_, mouseBtn)
+    local function ShowTooltip(owner)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine("RG's Simple Fishing", 0.30, 0.72, 1.0)
+        local mode = (ns.db and ns.db.fishingMode) and "|cff4ce67aON|r" or "|cffbbbbbbOFF|r"
+        GameTooltip:AddDoubleLine("Fishing Mode", mode, 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Left-click: Toggle Fishing Mode", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("Right-click: Open Stats Window", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("Drag: Move around minimap", 0.65, 0.65, 0.65)
+        GameTooltip:Show()
+    end
+
+    button:SetScript("OnClick", function(self, mouseBtn)
         if mouseBtn == "RightButton" then
             if ns.Stats and ns.Stats.ToggleWindow then
                 ns.Stats.ToggleWindow()
@@ -94,6 +108,9 @@ function MinimapButton.Init()
         else
             if ns.SetFishingMode and ns.db then
                 ns.SetFishingMode(not ns.db.fishingMode)
+                if GameTooltip and GameTooltip:IsOwned(self) then
+                    ShowTooltip(self)
+                end
             end
         end
     end)
@@ -108,17 +125,7 @@ function MinimapButton.Init()
     end)
 
     button:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:ClearLines()
-        GameTooltip:AddLine("RG's Simple Fishing", 0.30, 0.72, 1.0)
-        local mode = (ns.db and ns.db.fishingMode) and "|cff4ce67aON|r" or "|cffbbbbbbOFF|r"
-        GameTooltip:AddDoubleLine("Fishing Mode", mode, 0.8, 0.8, 0.8, 1, 1, 1)
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Left-click: Toggle Fishing Mode", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("Right-click: Open Stats Window", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("Drag: Move around minimap", 0.65, 0.65, 0.65)
-        GameTooltip:Show()
+        ShowTooltip(self)
     end)
     button:SetScript("OnLeave", function()
         if GameTooltip then GameTooltip:Hide() end
