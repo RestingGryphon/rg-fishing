@@ -91,6 +91,10 @@ function Options.Init()
         function() return ns.db.autoRestore end,
         function(v) ns.db.autoRestore = not not v end)
 
+    AddCheckbox(cat, "RGF_AUTO_LURE", "Auto-Lure", "When enabled, double right-clicking with no active lure applies your best usable lure before casting.", ns.DEFAULTS.autoLure,
+        function() return ns.db.autoLure end,
+        function(v) ns.db.autoLure = not not v; if ns.HUD and ns.HUD.Refresh then ns.HUD.Refresh() end end)
+
     AddCheckbox(cat, "RGF_TRACK_STATS", "Track Per-Location Stats", "Record time spent fishing, casts, catches, and catch percentages per zone/subzone.", ns.DEFAULTS.trackStats,
         function() return ns.db.trackStats end,
         function(v) ns.db.trackStats = not not v end)

@@ -14,6 +14,7 @@ ns.HUD = HUD
 local frame = nil
 local titleFS = nil
 local summaryFS = nil
+local lureCheck = nil
 local rows = {}
 
 local function GetRow(index)
@@ -43,7 +44,7 @@ function HUD.Refresh()
     if not rec then
         summaryFS:SetText("Time: 0s | Casts: 0 | Caught: 0")
         for i = 1, #rows do rows[i]:Hide() end
-        frame:SetHeight(48)
+        frame:SetHeight(64)
         return
     end
 
@@ -64,7 +65,8 @@ function HUD.Refresh()
         return a.name < b.name
     end)
 
-    local y = -38
+    if lureCheck then lureCheck:SetChecked(ns.db.autoLure and true or false) end
+    local y = -56
     local limit = #list
     if limit > 8 then limit = 8 end
     for i = 1, limit do
@@ -81,7 +83,7 @@ function HUD.Refresh()
     for i = limit + 1, #rows do
         rows[i]:Hide()
     end
-    frame:SetHeight(math_max(48, -y + 6))
+    frame:SetHeight(math_max(64, -y + 6))
 end
 
 function HUD.Init()
@@ -122,6 +124,21 @@ function HUD.Init()
     summaryFS:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
     summaryFS:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -21)
     summaryFS:SetTextColor(1.0, 0.88, 0.30, 1)
+
+    lureCheck = CreateFrame("CheckButton", "RGFishingHUDLureCheck", frame, "UICheckButtonTemplate")
+    lureCheck:SetSize(18, 18)
+    lureCheck:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -34)
+    lureCheck:SetChecked(db.autoLure and true or false)
+    lureCheck:SetScript("OnClick", function(self)
+        if ns.db then
+            ns.db.autoLure = self:GetChecked() and true or false
+        end
+    end)
+    local lureLbl = lureCheck:CreateFontString(nil, "OVERLAY")
+    lureLbl:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
+    lureLbl:SetPoint("LEFT", lureCheck, "RIGHT", 2, 0)
+    lureLbl:SetTextColor(0.88, 0.94, 1.0, 1)
+    lureLbl:SetText("Auto-Lure")
 
     HUD.Refresh()
 end

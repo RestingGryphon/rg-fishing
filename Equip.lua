@@ -23,8 +23,24 @@ ns.Equip = Equip
 local SLOT_MAINHAND = 16
 local SLOT_OFFHAND = 17
 local SLOT_HEAD = 1
+local SLOT_FEET = 8
+local SLOT_HANDS = 10
 
 -- Classic/Forever fishing poles: { reqSkill, bonus }
+-- Classic/Forever fishing lures: { reqSkill, bonus }
+local KNOWN_LURES = {
+    [6533] = { req = 100, bonus = 100 }, -- Aquadynamic Fish Attractor
+    [7307] = { req = 100, bonus = 75 },  -- Flesh Eating Worm
+    [6532] = { req = 100, bonus = 75 },  -- Bright Baubles
+    [6811] = { req = 50,  bonus = 50 },  -- Aquadynamic Fish Lens
+    [6530] = { req = 50,  bonus = 50 },  -- Nightcrawlers
+    [6529] = { req = 1,   bonus = 25 },  -- Shiny Bauble
+}
+
+local KNOWN_BOOTS = {
+    [19969] = true, -- Nat Pagle's Extreme Anglin' Boots
+}
+
 local KNOWN_POLES = {
     [6256]  = { req = 1,   bonus = 0 },  -- Fishing Pole
     [6365]  = { req = 10,  bonus = 5 },  -- Strong Fishing Pole
@@ -199,6 +215,81 @@ local function IsKnownFishingHat(link)
         or string_find(low, "nat's hat", 1, true) ~= nil
 end
 
+local function IsKnownFishingBoots(id, link)
+    if id and KNOWN_BOOTS[id] then return true end
+    if link then
+        local low = string_lower(link)
+        if string_find(low, "anglin' boots", 1, true) or string_find(low, "fishing boots", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function IsKnownFishingGloves(link)
+    if not link then return false end
+    local low = string_lower(link)
+    return string_find(low, "fishing gloves", 1, true) ~= nil
+        or string_find(low, "angler's gloves", 1, true) ~= nil
+end
+
+local function FindFishingBootsInBags()
+    for bag = 0, 4 do
+        local slots = GetContainerNumSlots(bag)
+        for slot = 1, slots do
+            local id = GetContainerItemID(bag, slot)
+            local link = GetContainerItemLink(bag, slot)
+            if IsKnownFishingBoots(id, link) then
+                return bag, slot, id, link
+            end
+        end
+    end
+    return nil, nil, nil, nil
+end
+
+local function FindFishingGlovesInBags()
+    for bag = 0, 4 do
+        local slots = GetContainerNumSlots(bag)
+        for slot = 1, slots do
+            local link = GetContainerItemLink(bag, slot)
+            if link and IsKnownFishingGloves(link) then
+                return bag, slot, GetContainerItemID(bag, slot), link
+            end
+        end
+    end
+    return nil, nil, nil, nil
+end
+
+function Equip.FindBestLureInBags()
+    local skill = GetFishingSkillLevel()
+    local best = nil
+    for bag = 0, 4 do
+        local slots = GetContainerNumSlots(bag)
+        for slot = 1, slots do
+            local id = GetContainerItemID(bag, slot)
+            local meta = id and KNOWN_LURES[id]
+            if meta and meta.req <= skill then
+                if not best or meta.bonus > best.bonus then
+                    best = {
+                        bag = bag,
+                        slot = slot,
+                        id = id,
+                        bonus = meta.bonus,
+                        link = GetContainerItemLink(bag, slot),
+                    }
+                end
+            end
+        end
+    end
+    return best
+end
+
+function Equip.HasActiveLure()
+    if not GetWeaponEnchantInfo then return false end
+    local ok, hasMain = pcall(GetWeaponEnchantInfo)
+    return ok and (not ns.IsSecret(hasMain)) and (hasMain and true or false) or false
+end
+
 local function FindFishingHatInBags()
     for bag = 0, 4 do
         local slots = GetContainerNumSlots(bag)
@@ -234,6 +325,16 @@ local function SaveCurrentGear()
             local okHID, hid = pcall(GetInventoryItemID, "player", SLOT_HEAD)
             if okHID then saved.head = ns.SafeNumber(hid) end
         end
+        local okF, feetID = pcall(GetInventoryItemID, "player", SLOT_FEET)
+        local okFL, feetLink = pcall(GetInventoryItemLink, "player", SLOT_FEET)
+        if okF and ns.SafeNumber(feetID) and not IsKnownFishingBoots(ns.SafeNumber(feetID), okFL and feetLink or nil) then
+            saved.feet = ns.SafeNumber(feetID)
+        end
+        local okG, glovesLink = pcall(GetInventoryItemLink, "player", SLOT_HANDS)
+        if okG and glovesLink and not IsKnownFishingGloves(glovesLink) then
+            local okGID, gid = pcall(GetInventoryItemID, "player", SLOT_HANDS)
+            if okGID then saved.hands = ns.SafeNumber(gid) end
+        end
     end
 end
 
@@ -265,6 +366,29 @@ function Equip.EquipFishingGear()
                 pcall(C_Container.UseContainerItem, hBag, hSlot)
             elseif EquipItemByName then
                 pcall(EquipItemByName, hID or hLink, SLOT_HEAD)
+            end
+        end
+    end
+    local fBag, fSlot, fID, fLink = FindFishingBootsInBags()
+    if fBag and fSlot then
+        local okF, curID = pcall(GetInventoryItemID, "player", SLOT_FEET)
+        local okFL, curLink = pcall(GetInventoryItemLink, "player", SLOT_FEET)
+        if not IsKnownFishingBoots(okF and ns.SafeNumber(curID) or nil, okFL and curLink or nil) then
+            if C_Container and C_Container.UseContainerItem then
+                pcall(C_Container.UseContainerItem, fBag, fSlot)
+            elseif EquipItemByName then
+                pcall(EquipItemByName, fID or fLink, SLOT_FEET)
+            end
+        end
+    end
+    local gBag, gSlot, gID, gLink = FindFishingGlovesInBags()
+    if gBag and gSlot then
+        local okG, curLink = pcall(GetInventoryItemLink, "player", SLOT_HANDS)
+        if not (okG and curLink and IsKnownFishingGloves(curLink)) then
+            if C_Container and C_Container.UseContainerItem then
+                pcall(C_Container.UseContainerItem, gBag, gSlot)
+            elseif EquipItemByName then
+                pcall(EquipItemByName, gID or gLink, SLOT_HANDS)
             end
         end
     end
@@ -321,6 +445,16 @@ function Equip.RestoreGear()
     end
     if saved.head then
         if EquipSavedSlot(saved.head, SLOT_HEAD) then
+            restored = true
+        end
+    end
+    if saved.feet then
+        if EquipSavedSlot(saved.feet, SLOT_FEET) then
+            restored = true
+        end
+    end
+    if saved.hands then
+        if EquipSavedSlot(saved.hands, SLOT_HANDS) then
             restored = true
         end
     end

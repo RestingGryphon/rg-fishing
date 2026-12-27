@@ -19,7 +19,7 @@ local DEFAULT_CHAT_FRAME = DEFAULT_CHAT_FRAME
 local issecretvalue = issecretvalue
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.2.4"
+ns.VERSION = "0.3.0"
 ns.PRINT_PREFIX = "|cff4db8ff[RG's Simple Fishing]|r "
 
 ns.DEFAULTS = {
@@ -28,6 +28,7 @@ ns.DEFAULTS = {
     doubleClickWindow = 0.35,
     autoEquip = true,
     autoRestore = true,
+    autoLure = false,
     trackStats = true,
     fishingMode = false,
     minimapAngle = 248,

@@ -51,6 +51,21 @@ local function OnWorldMouseDown(_, button)
     -- Arm the temporary override binding right on the FIRST right-click so the
     -- SECOND right-click within doubleClickWindow fires RGFishingCastBtn immediately!
     if castBtn and ownerFrame and not bindingActive then
+        -- If Auto-Lure is enabled and pole has no active lure, apply best usable lure first!
+        if ns.db.autoLure and ns.Equip and ns.Equip.HasActiveLure and ns.Equip.FindBestLureInBags and not ns.Equip.HasActiveLure() then
+            local lure = ns.Equip.FindBestLureInBags()
+            if lure and lure.id then
+                castBtn:SetAttribute("type", "macro")
+                castBtn:SetAttribute("macrotext", "/use item:" .. lure.id .. "
+/use 16")
+            else
+                castBtn:SetAttribute("type", "spell")
+                castBtn:SetAttribute("spell", "Fishing")
+            end
+        else
+            castBtn:SetAttribute("type", "spell")
+            castBtn:SetAttribute("spell", "Fishing")
+        end
         local ok = pcall(SetOverrideBindingClick, ownerFrame, true, "BUTTON2", "RGFishingCastBtn")
         if ok then
             bindingActive = true
